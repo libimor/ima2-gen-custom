@@ -39,7 +39,7 @@ const HELP = `
     -o, --out <file>                    First image (implies --max-images 1)
     -d, --out-dir <dir>                 Output dir for multiple images
         --json
-        --model <gpt-5.5|gpt-5.4|gpt-5.4-mini>
+        --model <model>                     gpt-5.5, gpt-5.4, gpt-5.4-mini, gpt-5.3-codex, gpt-5.2, codex-auto-review
         --reasoning-effort <none|low|medium|high|xhigh>
         --web-search / --no-web-search
         --moderation <auto|low>

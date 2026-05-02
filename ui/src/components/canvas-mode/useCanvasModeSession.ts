@@ -17,7 +17,8 @@ import {
   makeCanvasExportFilename,
 } from "../../lib/canvas/exportRenderer";
 import { objectKeyMatches } from "../../lib/canvas/objectKeys";
-import type { Format, GenerateItem, ImageModel, Moderation, Provider, Quality } from "../../types";
+import { useAppStore } from "../../store/useAppStore";
+import type { ApiRequestSnapshot, Format, GenerateItem, ImageModel, Moderation, Provider, Quality } from "../../types";
 import type { ReasoningEffort } from "../../lib/reasoning";
 import {
   responseToGenerateItem,
@@ -188,6 +189,7 @@ export function useCanvasModeSession({
   const handleEditWithMask = async (): Promise<void> => {
     if (!imageElementRef.current || !canvasDisplayImage || annotations.boxes.length === 0) return;
     setIsEditingWithMask(true);
+    useAppStore.setState({ lastApiRequest: null, apiRequestPanelOpen: false });
     try {
       let editImage = lastMergedDataUrlRef.current;
       if (annotations.isDirty || annotations.hasAnnotations) {
@@ -223,8 +225,11 @@ export function useCanvasModeSession({
         mode: promptMode,
         webSearchEnabled,
       });
+      useAppStore.setState({ lastApiRequest: response.apiRequest ?? null, apiRequestPanelOpen: Boolean(response.apiRequest) });
       await addGeneratedHistoryItem(responseToGenerateItem(response, prompt));
     } catch (err) {
+      const apiRequest = (err as { apiRequest?: ApiRequestSnapshot | null })?.apiRequest ?? null;
+      if (apiRequest) useAppStore.setState({ lastApiRequest: apiRequest, apiRequestPanelOpen: true });
       const code = (err as { code?: string }).code;
       showToast(
         code === "EDIT_MASK_NOT_SUPPORTED"

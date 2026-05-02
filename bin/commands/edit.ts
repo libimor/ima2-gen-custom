@@ -6,7 +6,16 @@ import { config } from "../../config.js";
 
 const VALID_MODES = new Set(["auto", "direct"]);
 const VALID_MODERATION = new Set(["auto", "low"]);
-const KNOWN_IMAGE_MODELS = new Set(["gpt-5.5", "gpt-5.4", "gpt-5.4-mini", "gpt-5.3-codex-spark"]);
+const KNOWN_IMAGE_MODELS = new Set([
+  "gpt-5.5",
+  "gpt-5.4",
+  "gpt-5.4-mini",
+  "gpt-5.3-codex",
+  "gpt-5.2",
+  "codex-auto-review",
+  "gpt-5.3-codex-spark",
+]);
+const IMAGE_MODEL_HELP = "gpt-5.5, gpt-5.4, gpt-5.4-mini, gpt-5.3-codex, gpt-5.2, codex-auto-review";
 
 const SPEC = {
   flags: {
@@ -39,7 +48,7 @@ const HELP = `
     -s, --size <WxH>
     -o, --out <file>
         --json
-        --model <gpt-5.5|gpt-5.4|gpt-5.4-mini>
+        --model <model>           ${IMAGE_MODEL_HELP}
         --mode <auto|direct>       Prompt handling mode. Default: auto
         --moderation <auto|low>    Default: low
         --session <id>             Apply session style sheet if enabled
@@ -56,7 +65,7 @@ export default async function editCmd(argv) {
   if (!VALID_MODES.has(args.mode)) die(2, "--mode must be one of: auto, direct");
   if (!VALID_MODERATION.has(args.moderation)) die(2, "--moderation must be one of: auto, low");
   if (args.model && !KNOWN_IMAGE_MODELS.has(args.model)) {
-    die(2, "--model must be one of: gpt-5.5, gpt-5.4, gpt-5.4-mini, gpt-5.3-codex-spark");
+    die(2, `--model must be one of: ${IMAGE_MODEL_HELP}, gpt-5.3-codex-spark`);
   }
   const VALID_REASONING = new Set(["none", "low", "medium", "high", "xhigh"]);
   if (args["reasoning-effort"] && !VALID_REASONING.has(args["reasoning-effort"])) {

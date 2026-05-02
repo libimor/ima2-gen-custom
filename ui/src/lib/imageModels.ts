@@ -11,6 +11,9 @@ export const IMAGE_MODEL_OPTIONS: Array<{
   { value: "gpt-5.4-mini", shortLabel: "5.4m", fullLabelKey: "settings.imageModel.gpt54Mini" },
   { value: "gpt-5.4", shortLabel: "5.4", fullLabelKey: "settings.imageModel.gpt54" },
   { value: "gpt-5.5", shortLabel: "5.5", fullLabelKey: "settings.imageModel.gpt55" },
+  { value: "gpt-5.3-codex", shortLabel: "5.3c", fullLabelKey: "settings.imageModel.gpt53Codex" },
+  { value: "gpt-5.2", shortLabel: "5.2", fullLabelKey: "settings.imageModel.gpt52" },
+  { value: "codex-auto-review", shortLabel: "auto", fullLabelKey: "settings.imageModel.codexAutoReview" },
 ];
 
 export const UNSUPPORTED_IMAGE_MODELS: Array<{

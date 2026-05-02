@@ -16,30 +16,29 @@ const CONFIG_URL = pathToFileURL(CONFIG_JS).href;
 // we can assert independent of whatever env the test host has set.
 function loadConfig(env = {}) {
   const script = `
-    import("${CONFIG_URL}").then((m) => {
-      const c = m.config;
-      // Serialize Set separately.
-      process.stdout.write(JSON.stringify({
-        server: c.server,
-        limits: c.limits,
-        history: c.history,
-        oauth: { ...c.oauth, validModeration: [...c.oauth.validModeration] },
-        imageModels: {
-          ...c.imageModels,
-          valid: [...c.imageModels.valid],
-          unsupported: [...c.imageModels.unsupported],
-        },
-        storage: c.storage,
-        ids: c.ids,
-        inflight: c.inflight,
-        trash: c.trash,
-        log: c.log,
-        features: c.features,
-        cardNewsPlanner: c.cardNewsPlanner,
-        comfy: c.comfy,
-        legacy: { PORT: m.PORT, OAUTH_PORT: m.OAUTH_PORT, BODY_LIMIT: m.BODY_LIMIT, NO_OAUTH_PROXY: m.NO_OAUTH_PROXY },
-      }));
-    });
+    const m = await import("${CONFIG_URL}");
+    const c = m.config;
+    // Serialize Set separately.
+    process.stdout.write(JSON.stringify({
+      server: c.server,
+      limits: c.limits,
+      history: c.history,
+      oauth: { ...c.oauth, validModeration: [...c.oauth.validModeration] },
+      imageModels: {
+        ...c.imageModels,
+        valid: [...c.imageModels.valid],
+        unsupported: [...c.imageModels.unsupported],
+      },
+      storage: c.storage,
+      ids: c.ids,
+      inflight: c.inflight,
+      trash: c.trash,
+      log: c.log,
+      features: c.features,
+      cardNewsPlanner: c.cardNewsPlanner,
+      comfy: c.comfy,
+      legacy: { PORT: m.PORT, OAUTH_PORT: m.OAUTH_PORT, BODY_LIMIT: m.BODY_LIMIT, NO_OAUTH_PROXY: m.NO_OAUTH_PROXY },
+    }));
   `;
   const res = spawnSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", script], {
     env: { ...process.env, ...env, NODE_ENV: env.NODE_ENV || "test" },
@@ -77,7 +76,14 @@ test("config exposes default shape", () => {
   assert.equal(c.inflight.terminalTtlMs, 300000);
   assert.deepEqual(c.oauth.validModeration.sort(), ["auto", "low"]);
   assert.equal(c.imageModels.default, "gpt-5.4-mini");
-  assert.deepEqual(c.imageModels.valid.sort(), ["gpt-5.4", "gpt-5.4-mini", "gpt-5.5"]);
+  assert.deepEqual(c.imageModels.valid.sort(), [
+    "codex-auto-review",
+    "gpt-5.2",
+    "gpt-5.3-codex",
+    "gpt-5.4",
+    "gpt-5.4-mini",
+    "gpt-5.5",
+  ]);
   assert.deepEqual(c.imageModels.unsupported, ["gpt-5.3-codex-spark"]);
   assert.equal(c.features.cardNews, false);
   assert.equal(c.cardNewsPlanner.enabled, true);

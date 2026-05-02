@@ -1,6 +1,6 @@
 import { getDb } from "./db.js";
-import { rename, unlink, access } from "fs/promises";
-import { resolve, sep } from "path";
+import { mkdir, rename, unlink, access } from "fs/promises";
+import { basename, dirname, resolve, sep } from "path";
 import { moveToSystemTrash } from "./systemTrash.js";
 import { config } from "../config.js";
 
@@ -66,6 +66,34 @@ function markNodesAssetMissing(filename) {
   return { sessionsTouched: touchedSessions.size, nodesTouched: rows.length };
 }
 
+function resolveInAppTrash(trashId) {
+  const trashDir = resolve(config.storage.trashDir);
+  const target = resolve(trashDir, trashId);
+  if (target !== trashDir && !target.startsWith(trashDir + sep)) {
+    const err: any = new Error("invalid trash target");
+    err.status = 400;
+    err.code = "INVALID_TRASH_ID";
+    throw err;
+  }
+  return { trashDir, target };
+}
+
+function createTrashId(src) {
+  const suffix = Math.random().toString(36).slice(2, 8);
+  return `${Date.now()}_${suffix}_${basename(src)}`;
+}
+
+async function moveToAppTrash(src, hasSidecar) {
+  const trashId = createTrashId(src);
+  const { trashDir, target } = resolveInAppTrash(trashId);
+  await mkdir(trashDir, { recursive: true });
+  await rename(src, target);
+  if (hasSidecar) {
+    await rename(`${src}.json`, `${target}.json`).catch(() => {});
+  }
+  return { trashId, expiresAt: Date.now() + config.trash.ttlMs };
+}
+
 export async function trashAsset(rootDir, filename) {
   const src = resolveInGenerated(rootDir, filename);
   try {
@@ -79,27 +107,43 @@ export async function trashAsset(rootDir, filename) {
 
   const sidecar = `${src}.json`;
   const paths = [src];
+  let hasSidecar = false;
   try {
     await access(sidecar);
     paths.push(sidecar);
+    hasSidecar = true;
   } catch {}
 
+  let trashResult: {
+    trash: "system" | "app";
+    undoableInApp: boolean;
+    trashId?: string;
+    expiresAt?: number;
+  };
   try {
     await moveToSystemTrash(paths);
-  } catch (cause) {
-    const err: any = new Error("Could not move asset to system trash");
-    err.status = 500;
-    err.code = "SYSTEM_TRASH_FAILED";
-    err.cause = cause;
-    throw err;
+    trashResult = { trash: "system", undoableInApp: false };
+  } catch (systemTrashError) {
+    try {
+      trashResult = {
+        trash: "app",
+        undoableInApp: true,
+        ...(await moveToAppTrash(src, hasSidecar)),
+      };
+    } catch (appTrashError) {
+      const err: any = new Error("Could not move asset to trash");
+      err.status = 500;
+      err.code = "TRASH_FAILED";
+      err.cause = { systemTrashError, appTrashError };
+      throw err;
+    }
   }
 
   const summary = markNodesAssetMissing(filename);
   return {
     ok: true,
     filename,
-    trash: "system",
-    undoableInApp: false,
+    ...trashResult,
     sessionsTouched: summary.sessionsTouched,
     nodesTouched: summary.nodesTouched,
   };
@@ -136,6 +180,7 @@ export async function restoreAsset(rootDir, trashId, originalFilename) {
     throw err;
   }
   const dst = resolveInGenerated(rootDir, originalFilename);
+  await mkdir(dirname(dst), { recursive: true });
   await rename(src, dst);
   await rename(src + ".json", dst + ".json").catch(() => {});
   return { ok: true };

@@ -16,7 +16,13 @@ export type Provider = "oauth" | "api";
 export type Quality = "low" | "medium" | "high";
 export type Format = "png" | "jpeg" | "webp";
 export type Moderation = "low" | "auto";
-export type ImageModel = "gpt-5.5" | "gpt-5.4" | "gpt-5.4-mini";
+export type ImageModel =
+  | "gpt-5.5"
+  | "gpt-5.4"
+  | "gpt-5.4-mini"
+  | "gpt-5.3-codex"
+  | "gpt-5.2"
+  | "codex-auto-review";
 export type UnsupportedImageModel = "gpt-5.3-codex-spark";
 export type Count = number;
 
@@ -85,6 +91,16 @@ export type GenerateItem = {
   sequenceStatus?: "complete" | "partial" | "empty" | null;
 };
 
+export type ApiRequestSnapshot = {
+  provider: string;
+  url: string;
+  method: "POST";
+  headers: Record<string, string>;
+  body: Record<string, unknown>;
+  bodyJson: string;
+  redactions?: string[];
+};
+
 export type MultimodeSequenceStatus = "pending" | "partial" | "complete" | "empty" | "error";
 
 export type EmbeddedGenerationMetadata = {
@@ -128,6 +144,7 @@ export type GenerateSingleResponse = {
   model?: string | null;
   revisedPrompt?: string | null;
   promptMode?: "auto" | "direct";
+  apiRequest?: ApiRequestSnapshot | null;
 };
 
 export type GenerateMultiResponse = {
@@ -142,6 +159,7 @@ export type GenerateMultiResponse = {
   model?: string | null;
   revisedPrompt?: string | null;
   promptMode?: "auto" | "direct";
+  apiRequest?: ApiRequestSnapshot | null;
 };
 
 export type GenerateResponse = GenerateSingleResponse | GenerateMultiResponse;
@@ -190,6 +208,7 @@ export type MultimodeGenerateResponse = {
   webSearchCalls?: number;
   promptMode?: "auto" | "direct";
   extraIgnored?: number;
+  apiRequest?: ApiRequestSnapshot | null;
 };
 
 export type OAuthStatus = {

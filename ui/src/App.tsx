@@ -12,6 +12,7 @@ import { TrashUndoToast } from "./components/TrashUndoToast";
 import { MobileSettingsToggle } from "./components/MobileSettingsToggle";
 import { MobileAppBar } from "./components/MobileAppBar";
 import { MobileComposeSheet } from "./components/MobileComposeSheet";
+import { ApiRequestPanel } from "./components/ApiRequestPanel";
 import { useAppStore, flushGraphSaveBeacon } from "./store/useAppStore";
 import { ENABLE_CARD_NEWS_MODE, ENABLE_NODE_MODE } from "./lib/devMode";
 import { useGalleryViewerNavigation } from "./hooks/useGalleryViewerNavigation";
@@ -149,6 +150,7 @@ export default function App() {
       <MetadataRestoreDialog />
       <MobileComposeSheet />
       <MobileSettingsToggle />
+      <ApiRequestPanel />
       {uiMode === "card-news" ? (
         <Suspense fallback={null}>
           <LazyPromptLibraryPanel />

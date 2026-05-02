@@ -192,8 +192,30 @@ async function parseJson(res, maxImages) {
   return { images, usage: json.usage || null, webSearchCalls, eventCount: 0, eventTypes: {}, extraIgnored: 0 };
 }
 
+function createApiRequestSnapshot(provider, url, headers, payload) {
+  const requestHeaders = { ...headers };
+  const bodyJson = JSON.stringify(payload);
+  return {
+    provider,
+    url,
+    method: "POST",
+    headers: requestHeaders,
+    body: payload,
+    bodyJson,
+    redactions: [],
+  };
+}
+
+function attachApiRequest(target, apiRequest) {
+  if (target && typeof target === "object" && apiRequest && !target.apiRequest) {
+    target.apiRequest = apiRequest;
+  }
+  return target;
+}
+
 async function postResponses({ ctx, provider, scope, payload, requestId, maxImages = 1, onPartialImage = null }) {
   const { url, headers } = await getEndpoint(ctx, provider, scope);
+  const apiRequest = createApiRequestSnapshot(provider, url, headers, payload);
   const timeoutMs = ctx?.config?.oauth?.generationTimeoutMs || 400 * 1000;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -209,7 +231,7 @@ async function postResponses({ ctx, provider, scope, payload, requestId, maxImag
       const text = await res.text();
       const upstream = parseOpenAIErrorBody(text);
       if (res.status >= 400 && res.status < 500 && upstream?.message) {
-        throw makeError(safeUpstreamClientMessage(upstream, res.status), {
+        throw attachApiRequest(makeError(safeUpstreamClientMessage(upstream, res.status), {
           status: res.status,
           code: normalizedCode(upstream),
           upstreamBodyChars: text.length,
@@ -217,23 +239,24 @@ async function postResponses({ ctx, provider, scope, payload, requestId, maxImag
           upstreamType: upstream.type,
           upstreamParam: upstream.param,
           upstreamMessageRedacted: true,
-        });
+        }), apiRequest);
       }
-      throw makeError(`${provider === "api" ? "OpenAI API" : "OAuth proxy"} returned ${res.status}`, {
+      throw attachApiRequest(makeError(`${provider === "api" ? "OpenAI API" : "OAuth proxy"} returned ${res.status}`, {
         status: res.status,
         upstreamBodyChars: text.length,
-      });
+      }), apiRequest);
     }
     if (requestId) setJobPhase(requestId, "streaming");
     const contentType = res.headers.get("content-type") || "";
-    return contentType.includes("text/event-stream")
+    const result = contentType.includes("text/event-stream")
       ? await parseStream(res, { requestId, scope, maxImages, onPartialImage })
       : await parseJson(res, maxImages);
+    return { ...result, apiRequest };
   } catch (err) {
     if (err?.name === "AbortError") {
-      throw makeError("Responses image generation timed out", { status: 504, code: "RESPONSES_IMAGE_TIMEOUT", cause: err });
+      throw attachApiRequest(makeError("Responses image generation timed out", { status: 504, code: "RESPONSES_IMAGE_TIMEOUT", cause: err }), apiRequest);
     }
-    throw err;
+    throw attachApiRequest(err, apiRequest);
   } finally {
     clearTimeout(timer);
   }
@@ -265,8 +288,8 @@ export async function generateViaResponses(provider, prompt, quality, size, mode
     },
   });
   const image = result.images[0];
-  if (!image?.b64) throw makeError("No image data received from Responses API", { code: "EMPTY_RESPONSE", eventCount: result.eventCount });
-  return { b64: image.b64, usage: result.usage, webSearchCalls: result.webSearchCalls, revisedPrompt: image.revisedPrompt };
+  if (!image?.b64) throw makeError("No image data received from Responses API", { code: "EMPTY_RESPONSE", eventCount: result.eventCount, apiRequest: result.apiRequest });
+  return { b64: image.b64, usage: result.usage, webSearchCalls: result.webSearchCalls, revisedPrompt: image.revisedPrompt, apiRequest: result.apiRequest };
 }
 
 export async function generateMultimodeViaResponses(provider, prompt, quality, size, moderation = "low", references = [], requestId = null, mode = "auto", ctx: any = {}, options: any = {}) {
@@ -347,6 +370,6 @@ export async function editViaResponses(provider, prompt, imageB64, quality, size
     },
   });
   const image = result.images[0];
-  if (!image?.b64) throw makeError("No image data received from Responses edit", { code: "EMPTY_RESPONSE", eventCount: result.eventCount });
-  return { b64: image.b64, usage: result.usage, revisedPrompt: image.revisedPrompt, webSearchCalls: result.webSearchCalls };
+  if (!image?.b64) throw makeError("No image data received from Responses edit", { code: "EMPTY_RESPONSE", eventCount: result.eventCount, apiRequest: result.apiRequest });
+  return { b64: image.b64, usage: result.usage, revisedPrompt: image.revisedPrompt, webSearchCalls: result.webSearchCalls, apiRequest: result.apiRequest };
 }

@@ -25,6 +25,7 @@ export function registerGenerateRoutes(app, ctx) {
     let finishHttpStatus;
     let finishErrorCode;
     let finishMeta = {};
+    let apiRequestSnapshot = null;
     try {
       const sessionId = typeof req.body?.sessionId === "string" ? req.body.sessionId : null;
       const clientNodeId = typeof req.body?.clientNodeId === "string" ? req.body.clientNodeId : null;
@@ -142,9 +143,11 @@ export function registerGenerateRoutes(app, ctx) {
               ctx,
               { model: imageModel, reasoningEffort, webSearchEnabled },
             );
+            if (r.apiRequest) apiRequestSnapshot = r.apiRequest;
             if (r.b64) return r;
             lastErr = new Error("Empty response (safety refusal)");
           } catch (e) {
+            if (e?.apiRequest) apiRequestSnapshot = e.apiRequest;
             lastErr = e;
             if (isNonRetryableGenerationError(e)) break;
           }
@@ -235,12 +238,13 @@ export function registerGenerateRoutes(app, ctx) {
             referencesDroppedOnRetry: firstErr.referencesDroppedOnRetry ?? null,
             errorEventCount: firstErr.eventCount ?? null,
             requestId,
+            apiRequest: firstErr.apiRequest || apiRequestSnapshot,
           });
         }
         finishStatus = "error";
         finishHttpStatus = 500;
         finishErrorCode = "GENERATE_ALL_FAILED";
-        return res.status(500).json({ error: "All generation attempts failed" });
+        return res.status(500).json({ error: "All generation attempts failed", requestId, apiRequest: apiRequestSnapshot });
       }
 
       const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
@@ -257,6 +261,7 @@ export function registerGenerateRoutes(app, ctx) {
         revisedPrompt: firstRevised,
         promptMode: normalizedPromptMode,
         webSearchEnabled,
+        apiRequest: apiRequestSnapshot,
       };
 
       if (count === 1) {
@@ -296,6 +301,7 @@ export function registerGenerateRoutes(app, ctx) {
         referencesDroppedOnRetry: err.referencesDroppedOnRetry ?? null,
         errorEventCount: err.eventCount ?? null,
         requestId,
+        apiRequest: err.apiRequest || apiRequestSnapshot,
       });
     } finally {
       finishJob(requestId, {

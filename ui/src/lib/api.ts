@@ -2,6 +2,7 @@ import type {
   BillingResponse,
   EmbeddedGenerationMetadata,
   GenerateItem,
+  ApiRequestSnapshot,
   GenerateRequest,
   MultimodeGenerateRequest,
   MultimodeGenerateResponse,
@@ -23,6 +24,7 @@ async function jsonFetch<T>(url: string, init?: RequestInit): Promise<T> {
   const data = (await res.json().catch(() => ({}))) as T & {
     error?: string | { code?: string; message?: string };
     currentVersion?: number;
+    apiRequest?: ApiRequestSnapshot | null;
   };
   if (!res.ok) {
     const raw = (data as { error?: string | { code?: string; message?: string }; code?: string })
@@ -36,6 +38,7 @@ async function jsonFetch<T>(url: string, init?: RequestInit): Promise<T> {
       status?: number;
       code?: string;
       currentVersion?: number;
+      apiRequest?: ApiRequestSnapshot | null;
     };
     err.status = res.status;
     if (typeof raw !== "string" && raw?.code) err.code = raw.code;
@@ -43,6 +46,7 @@ async function jsonFetch<T>(url: string, init?: RequestInit): Promise<T> {
     if (typeof data.currentVersion === "number") {
       err.currentVersion = data.currentVersion;
     }
+    if (data.apiRequest) err.apiRequest = data.apiRequest;
     throw err;
   }
   return data;
@@ -139,10 +143,11 @@ export async function postMultimodeGenerateStream(
   if (!contentType.includes("text/event-stream")) {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      const err = data as { error?: string; code?: string; status?: number };
-      const e = new Error(err.error ?? `Request failed: ${res.status}`) as Error & { code?: string; status?: number };
+      const err = data as { error?: string; code?: string; status?: number; apiRequest?: ApiRequestSnapshot | null };
+      const e = new Error(err.error ?? `Request failed: ${res.status}`) as Error & { code?: string; status?: number; apiRequest?: ApiRequestSnapshot | null };
       e.code = err.code;
       e.status = err.status ?? res.status;
+      if (err.apiRequest) e.apiRequest = err.apiRequest;
       throw e;
     }
     return data as MultimodeGenerateResponse;
@@ -176,10 +181,11 @@ export async function postMultimodeGenerateStream(
         } else if (parsed.event === "done") {
           finalPayload = parsed.data as MultimodeGenerateResponse;
         } else if (parsed.event === "error") {
-          const err = parsed.data as { error?: string; code?: string; status?: number };
-          const e = new Error(err.error ?? "Multimode generation failed") as Error & { code?: string; status?: number };
+          const err = parsed.data as { error?: string; code?: string; status?: number; apiRequest?: ApiRequestSnapshot | null };
+          const e = new Error(err.error ?? "Multimode generation failed") as Error & { code?: string; status?: number; apiRequest?: ApiRequestSnapshot | null };
           e.code = err.code;
           e.status = err.status;
+          if (err.apiRequest) e.apiRequest = err.apiRequest;
           throw e;
         }
       }
@@ -364,8 +370,10 @@ export function openGeneratedDir(): Promise<{ ok: boolean }> {
 export function deleteHistoryItem(filename: string): Promise<{
   ok: boolean;
   filename: string;
-  trash: "system";
-  undoableInApp: false;
+  trash: "system" | "app";
+  undoableInApp: boolean;
+  trashId?: string;
+  expiresAt?: number;
   sessionsTouched: number;
   nodesTouched: number;
 }> {

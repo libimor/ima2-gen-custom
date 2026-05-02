@@ -7,6 +7,7 @@ import type { CanvasExportBackground, HexColor } from "../types/canvas";
 import type {
   Count,
   Format,
+  ApiRequestSnapshot,
   GenerateItem,
   GenerateResponse,
   HistoryStripLayout,
@@ -679,6 +680,10 @@ type AppState = {
   multimodeSequences: Record<string, MultimodeSequenceState>;
   multimodeAbortControllers: Record<string, AbortController>;
   multimodePreviewFlightId: string | null;
+  lastApiRequest: ApiRequestSnapshot | null;
+  apiRequestPanelOpen: boolean;
+  openApiRequestPanel: () => void;
+  closeApiRequestPanel: () => void;
   promptMode: "auto" | "direct";
   prompt: string;
   referenceImages: string[];
@@ -1073,6 +1078,10 @@ export const useAppStore = create<AppState>((set, get) => ({
   multimodeSequences: {},
   multimodeAbortControllers: {},
   multimodePreviewFlightId: null,
+  lastApiRequest: null,
+  apiRequestPanelOpen: false,
+  openApiRequestPanel: () => set((s) => ({ apiRequestPanelOpen: Boolean(s.lastApiRequest) })),
+  closeApiRequestPanel: () => set({ apiRequestPanelOpen: false }),
   promptMode: storedGenerationDefaults.promptMode ?? "auto",
   prompt: storedGenerationDefaults.prompt ?? "",
   insertedPrompts: storedGenerationDefaults.insertedPrompts ?? [],
@@ -2275,6 +2284,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       ),
       activeGenerations: s.activeGenerations + 1,
       inFlight: nextInFlight,
+      lastApiRequest: null,
+      apiRequestPanelOpen: false,
     });
     get().startInFlightPolling();
 
@@ -2703,14 +2714,21 @@ export const useAppStore = create<AppState>((set, get) => ({
       ? getNeighborAfterRemoval(get().history, filename)
       : current;
     try {
-      await deleteHistoryItem(filename);
+      const result = await deleteHistoryItem(filename);
       set((s) => ({
         history: s.history.filter((h) => h.filename !== filename),
         currentImage: replacement,
-        trashPending: null,
+        trashPending: result.undoableInApp && result.trashId
+          ? {
+              filename,
+              trashId: result.trashId,
+              item: target,
+              expiresAt: typeof result.expiresAt === "number" ? result.expiresAt : Date.now() + 10_000,
+            }
+          : null,
       }));
       if (removingCurrent) saveSelectedFilename(replacement?.filename ?? null);
-      get().showToast(t("gallery.movedToSystemTrash", { filename }));
+      if (!result.undoableInApp) get().showToast(t("gallery.movedToSystemTrash", { filename }));
     } catch (err) {
       console.error("[history] trash failed", err);
       get().showToast(t("gallery.deleteFailed"), true);
@@ -2859,6 +2877,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       multimodeAbortControllers: { ...s.multimodeAbortControllers, [flightId]: controller },
       multimodeSequences: { ...s.multimodeSequences, [flightId]: initialSequence },
       multimodePreviewFlightId: flightId,
+      lastApiRequest: null,
+      apiRequestPanelOpen: false,
     });
     get().startInFlightPolling();
 
@@ -2924,6 +2944,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         { signal: controller.signal },
       );
 
+      set({ lastApiRequest: res.apiRequest ?? null, apiRequestPanelOpen: Boolean(res.apiRequest) });
       const items = res.images.map((image) => ({
         ...image,
         prompt,
@@ -2980,6 +3001,8 @@ export const useAppStore = create<AppState>((set, get) => ({
             },
           };
         });
+        const apiRequest = (err as { apiRequest?: ApiRequestSnapshot | null })?.apiRequest ?? null;
+        if (apiRequest) set({ lastApiRequest: apiRequest, apiRequestPanelOpen: true });
         handleError(err, get());
       }
     } finally {
@@ -3045,6 +3068,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({
       activeGenerations: s.activeGenerations + 1,
       inFlight: nextInFlight,
+      lastApiRequest: null,
+      apiRequestPanelOpen: false,
     });
     get().startInFlightPolling();
 
@@ -3068,6 +3093,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       };
 
       const res: GenerateResponse = await postGenerate(payload);
+      set({ lastApiRequest: res.apiRequest ?? null, apiRequestPanelOpen: Boolean(res.apiRequest) });
 
       if (isMultiResponse(res) && res.images.length > 1) {
         for (const img of res.images) {
@@ -3117,6 +3143,8 @@ export const useAppStore = create<AppState>((set, get) => ({
         get().showToast(t("toast.generatedSingle", { elapsed: res.elapsed }));
       }
     } catch (err) {
+      const apiRequest = (err as { apiRequest?: ApiRequestSnapshot | null })?.apiRequest ?? null;
+      if (apiRequest) set({ lastApiRequest: apiRequest, apiRequestPanelOpen: true });
       handleError(err, get());
     } finally {
       const remaining = get().inFlight.filter((f) => f.id !== flightId);

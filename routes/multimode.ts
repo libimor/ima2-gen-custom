@@ -39,6 +39,7 @@ export function registerMultimodeRoutes(app, ctx) {
     let finishHttpStatus = 200;
     let finishErrorCode;
     let finishMeta = {};
+    let apiRequestSnapshot = null;
 
     res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
     res.setHeader("Cache-Control", "no-cache, no-transform");
@@ -167,6 +168,7 @@ export function registerMultimodeRoutes(app, ctx) {
         },
       );
 
+      apiRequestSnapshot = generated.apiRequest || null;
       const returned = generated.images.length;
       const status = sequenceStatus(returned, maxImages);
       const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
@@ -243,6 +245,7 @@ export function registerMultimodeRoutes(app, ctx) {
         warnings: qualityWarnings,
         extraIgnored: generated.extraIgnored || 0,
         promptMode: normalizedPromptMode,
+        apiRequest: apiRequestSnapshot,
       });
       logEvent("multimode", "saved", {
         requestId,
@@ -266,6 +269,7 @@ export function registerMultimodeRoutes(app, ctx) {
         upstreamCode: err.upstreamCode || null,
         upstreamType: err.upstreamType || null,
         upstreamParam: err.upstreamParam || null,
+        apiRequest: err.apiRequest || apiRequestSnapshot,
       });
     } finally {
       finishJob(requestId, {

@@ -66,6 +66,7 @@ export function registerEditRoutes(app, ctx) {
     let finishHttpStatus;
     let finishErrorCode;
     let finishMeta = {};
+    let apiRequestSnapshot = null;
     try {
       const {
         prompt,
@@ -153,7 +154,7 @@ export function registerEditRoutes(app, ctx) {
         maskBytes: maskCheck.maskBytes ?? 0,
       });
       const startTime = Date.now();
-      const { b64: resultB64, usage, revisedPrompt, webSearchCalls = 0 } = await editViaResponses(
+      const { b64: resultB64, usage, revisedPrompt, webSearchCalls = 0, apiRequest } = await editViaResponses(
         activeProvider,
         prompt,
         imageB64,
@@ -166,6 +167,7 @@ export function registerEditRoutes(app, ctx) {
         { model: imageModel, reasoningEffort, webSearchEnabled, mask: maskCheck.mask },
       );
 
+      apiRequestSnapshot = apiRequest || null;
       const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
       await mkdir(ctx.config.storage.generatedDir, { recursive: true });
       const filename = `${Date.now()}_${randomBytes(ctx.config.ids.generatedHexBytes).toString("hex")}.png`;
@@ -210,6 +212,7 @@ export function registerEditRoutes(app, ctx) {
         promptMode: normalizedPromptMode,
         webSearchCalls,
         webSearchEnabled,
+        apiRequest: apiRequestSnapshot,
       });
     } catch (err) {
       const fallbackCode = err.code || classifyUpstreamError(err.message);
@@ -217,7 +220,7 @@ export function registerEditRoutes(app, ctx) {
       finishHttpStatus = err.status || 500;
       finishErrorCode = fallbackCode || "EDIT_FAILED";
       logError("edit", "error", err, { requestId, code: finishErrorCode });
-      res.status(err.status || 500).json({ error: err.message, code: fallbackCode });
+      res.status(err.status || 500).json({ error: err.message, code: fallbackCode, requestId, apiRequest: err.apiRequest || apiRequestSnapshot });
     } finally {
       finishJob(requestId, {
         status: finishStatus,

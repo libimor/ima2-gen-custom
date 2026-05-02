@@ -1,5 +1,12 @@
 const FALLBACK_IMAGE_MODEL = "gpt-5.4-mini";
-const VALID_IMAGE_MODELS = new Set(["gpt-5.5", "gpt-5.4", "gpt-5.4-mini"]);
+const VALID_IMAGE_MODELS = new Set([
+  "gpt-5.5",
+  "gpt-5.4",
+  "gpt-5.4-mini",
+  "gpt-5.3-codex",
+  "gpt-5.2",
+  "codex-auto-review",
+]);
 const UNSUPPORTED_IMAGE_MODELS = new Set(["gpt-5.3-codex-spark"]);
 const FALLBACK_REASONING_EFFORT = "none";
 const VALID_REASONING_EFFORTS = new Set(["none", "low", "medium", "high", "xhigh"]);
@@ -42,7 +49,7 @@ export function normalizeImageModel(ctx, rawModel) {
 
   if (!valid.has(rawModel)) {
     return {
-      error: "model must be one of: gpt-5.5, gpt-5.4, gpt-5.4-mini",
+      error: "model must be one of: gpt-5.5, gpt-5.4, gpt-5.4-mini, gpt-5.3-codex, gpt-5.2, codex-auto-review",
       code: "INVALID_IMAGE_MODEL",
       status: 400,
     };
