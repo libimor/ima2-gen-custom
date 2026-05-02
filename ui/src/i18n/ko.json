@@ -193,6 +193,16 @@
     "button": "생성",
     "buttonLoading": "생성 중 ({n})"
   },
+  "apiRequest": {
+    "show": "API 요청",
+    "title": "최종 API 요청",
+    "copy": "복사",
+    "download": "다운로드",
+    "copied": "API 요청을 복사했습니다",
+    "downloaded": "API 요청을 다운로드했습니다",
+    "sentTo": "{provider} · {url}",
+    "redacted": "가림 처리: {fields}"
+  },
   "billing": {
     "label": "API 상태",
     "checking": "확인 중...",
@@ -689,6 +699,9 @@
       "gpt54Mini": "GPT-5.4 Mini",
       "gpt54": "GPT-5.4",
       "gpt55": "GPT-5.5",
+      "gpt53Codex": "GPT-5.3 Codex",
+      "gpt52": "GPT-5.2",
+      "codexAutoReview": "Codex Auto Review",
       "gpt53CodexSpark": "GPT-5.3 Codex Spark — 이미지 생성 미지원",
       "unsupportedHelp": "기본값은 GPT-5.4 Mini입니다. GPT-5.3 Codex Spark는 OAuth 모델 상태에 보일 수 있지만 image_generation 도구를 지원하지 않습니다."
     },

@@ -83,6 +83,7 @@ export function registerMultimodeRoutes(app: Express, ctxRaw: RouteRuntimeContex
     let latestUsage: Record<string, number> | null = null;
     let latestWebSearchCalls = 0;
     let latestExtraIgnored = 0;
+    let apiRequestSnapshot = null;
 
     res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
     res.setHeader("Cache-Control", "no-cache, no-transform");
@@ -295,6 +296,7 @@ export function registerMultimodeRoutes(app: Express, ctxRaw: RouteRuntimeContex
       );
       throwIfJobCanceled(requestId);
 
+      apiRequestSnapshot = generated.apiRequest || null;
       latestUsage = generated.usage || null;
       latestWebSearchCalls = generated.webSearchCalls || 0;
       latestExtraIgnored = generated.extraIgnored || 0;
@@ -338,6 +340,7 @@ export function registerMultimodeRoutes(app: Express, ctxRaw: RouteRuntimeContex
         warnings: qualityWarnings,
         extraIgnored: latestExtraIgnored,
         promptMode: normalizedPromptMode,
+        apiRequest: apiRequestSnapshot,
       });
       logEvent("multimode", "saved", {
         requestId,
@@ -398,6 +401,7 @@ export function registerMultimodeRoutes(app: Express, ctxRaw: RouteRuntimeContex
           warnings: routeQualityWarnings,
           extraIgnored: latestExtraIgnored,
           promptMode: routePromptMode,
+          apiRequest: apiRequestSnapshot,
           warning: {
             code: "RESPONSES_IMAGE_TIMEOUT",
             message: "The provider timed out after returning partial multimode results.",
@@ -423,6 +427,7 @@ export function registerMultimodeRoutes(app: Express, ctxRaw: RouteRuntimeContex
         upstreamCode: ext.upstreamCode || null,
         upstreamType: ext.upstreamType || null,
         upstreamParam: ext.upstreamParam || null,
+        apiRequest: ext.apiRequest || apiRequestSnapshot,
       });
     } finally {
       finishJob(requestId, {

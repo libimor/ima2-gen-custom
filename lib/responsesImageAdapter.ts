@@ -257,6 +257,16 @@ async function parseJson(res: Response, maxImages: number) {
   return { images, usage: json.usage || null, webSearchCalls, eventCount: 0, eventTypes: {}, extraIgnored: 0 };
 }
 
+interface ApiRequestSnapshot {
+  provider: string | undefined;
+  url: string;
+  method: "POST";
+  headers: Record<string, string>;
+  body: unknown;
+  bodyJson: string;
+  redactions: string[];
+}
+
 interface PostResponsesArgs {
   ctx: RouteRuntimeContext;
   provider: string | undefined;
@@ -267,6 +277,34 @@ interface PostResponsesArgs {
   signal?: AbortSignal | null;
   onPartialImage?: ((partial: { b64: string; index: number | null | undefined }) => void) | null;
   onFinalImage?: FinalImageHandler | null;
+}
+
+function createApiRequestSnapshot(
+  provider: string | undefined,
+  url: string,
+  headers: Record<string, string | undefined>,
+  payload: unknown,
+): ApiRequestSnapshot {
+  const requestHeaders = Object.fromEntries(
+    Object.entries(headers).filter((entry): entry is [string, string] => typeof entry[1] === "string"),
+  );
+  const bodyJson = JSON.stringify(payload);
+  return {
+    provider,
+    url,
+    method: "POST",
+    headers: requestHeaders,
+    body: payload,
+    bodyJson,
+    redactions: [],
+  };
+}
+
+function attachApiRequest<T>(target: T, apiRequest: ApiRequestSnapshot): T {
+  if (target && typeof target === "object" && apiRequest && !("apiRequest" in target)) {
+    (target as Record<string, unknown>).apiRequest = apiRequest;
+  }
+  return target;
 }
 
 function combineAbortSignals(signals: AbortSignal[]): AbortSignal {
@@ -294,6 +332,7 @@ async function postResponses({
   onFinalImage = null,
 }: PostResponsesArgs) {
   const { url, headers } = await getEndpoint(ctx, provider, scope);
+  const apiRequest = createApiRequestSnapshot(provider, url, headers, payload);
   const timeoutMs = ctx?.config?.oauth?.generationTimeoutMs || 400 * 1000;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -312,7 +351,7 @@ async function postResponses({
       const text = await res.text();
       const upstream = parseOpenAIErrorBody(text);
       if (res.status >= 400 && res.status < 500 && upstream?.message) {
-        throw makeError(safeUpstreamClientMessage(upstream, res.status), {
+        throw attachApiRequest(makeError(safeUpstreamClientMessage(upstream, res.status), {
           status: res.status,
           code: normalizedCode(upstream),
           upstreamBodyChars: text.length,
@@ -320,31 +359,32 @@ async function postResponses({
           upstreamType: upstream.type,
           upstreamParam: upstream.param,
           upstreamMessageRedacted: true,
-        });
+        }), apiRequest);
       }
-      throw makeError(`${provider === "api" ? "OpenAI API" : "OAuth proxy"} returned ${res.status}`, {
+      throw attachApiRequest(makeError(`${provider === "api" ? "OpenAI API" : "OAuth proxy"} returned ${res.status}`, {
         status: res.status,
         upstreamBodyChars: text.length,
-      });
+      }), apiRequest);
     }
     if (requestId) setJobPhase(requestId, "streaming");
     const contentType = res.headers.get("content-type") || "";
-    return contentType.includes("text/event-stream")
+    const result = contentType.includes("text/event-stream")
       ? await parseStream(res, { requestId, scope, maxImages, onPartialImage, onFinalImage })
       : await parseJson(res, maxImages);
+    return { ...result, apiRequest };
   } catch (e) {
     const err = errInfo(e);
     if (err.name === "AbortError") {
       if (signal?.aborted) {
-        throw makeError("Generation canceled", {
+        throw attachApiRequest(makeError("Generation canceled", {
           status: 499,
           code: "GENERATION_CANCELED",
           cause: err.raw,
-        });
+        }), apiRequest);
       }
-      throw makeError("Responses image generation timed out", { status: 504, code: "RESPONSES_IMAGE_TIMEOUT", cause: err.raw });
+      throw attachApiRequest(makeError("Responses image generation timed out", { status: 504, code: "RESPONSES_IMAGE_TIMEOUT", cause: err.raw }), apiRequest);
     }
-    throw err.raw;
+    throw attachApiRequest(err.raw, apiRequest);
   } finally {
     clearTimeout(timer);
   }
@@ -393,8 +433,8 @@ export async function generateViaResponses(provider: string | undefined, prompt:
     },
   });
   const image = result.images[0];
-  if (!image?.b64) throw makeError("No image data received from Responses API", { code: "EMPTY_RESPONSE", eventCount: result.eventCount });
-  return { b64: image.b64, usage: result.usage, webSearchCalls: result.webSearchCalls, revisedPrompt: image.revisedPrompt };
+  if (!image?.b64) throw makeError("No image data received from Responses API", { code: "EMPTY_RESPONSE", eventCount: result.eventCount, apiRequest: result.apiRequest });
+  return { b64: image.b64, usage: result.usage, webSearchCalls: result.webSearchCalls, revisedPrompt: image.revisedPrompt, apiRequest: result.apiRequest };
 }
 
 export async function generateMultimodeViaResponses(provider: string | undefined, prompt: string | undefined, quality: string | undefined, size: string | undefined, moderation: string = "low", references: ReferenceRef[] = [], requestId: string | null = null, mode: string = "auto", ctxRaw: RouteRuntimeContext = {}, options: GenerateOptions = {}) {
@@ -480,6 +520,6 @@ export async function editViaResponses(provider: string | undefined, prompt: str
     },
   });
   const image = result.images[0];
-  if (!image?.b64) throw makeError("No image data received from Responses edit", { code: "EMPTY_RESPONSE", eventCount: result.eventCount });
-  return { b64: image.b64, usage: result.usage, revisedPrompt: image.revisedPrompt, webSearchCalls: result.webSearchCalls };
+  if (!image?.b64) throw makeError("No image data received from Responses edit", { code: "EMPTY_RESPONSE", eventCount: result.eventCount, apiRequest: result.apiRequest });
+  return { b64: image.b64, usage: result.usage, revisedPrompt: image.revisedPrompt, webSearchCalls: result.webSearchCalls, apiRequest: result.apiRequest };
 }

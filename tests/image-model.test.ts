@@ -13,6 +13,9 @@ describe("image model normalization", () => {
     assert.deepEqual(normalizeImageModel({}, "gpt-5.5"), { model: "gpt-5.5" });
     assert.deepEqual(normalizeImageModel({}, "gpt-5.4"), { model: "gpt-5.4" });
     assert.deepEqual(normalizeImageModel({}, "gpt-5.4-mini"), { model: "gpt-5.4-mini" });
+    assert.deepEqual(normalizeImageModel({}, "gpt-5.3-codex"), { model: "gpt-5.3-codex" });
+    assert.deepEqual(normalizeImageModel({}, "gpt-5.2"), { model: "gpt-5.2" });
+    assert.deepEqual(normalizeImageModel({}, "codex-auto-review"), { model: "codex-auto-review" });
   });
 
   it("rejects known unsupported OAuth models", () => {

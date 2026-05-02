@@ -37,6 +37,7 @@ export function registerGenerateRoutes(app: Express, ctxRaw: RouteRuntimeContext
     let finishMeta = {};
     let finishCanceled = false;
     const cancelController = new AbortController();
+    let apiRequestSnapshot = null;
     try {
       const sessionId = typeof req.body?.sessionId === "string" ? req.body.sessionId : null;
       const clientNodeId = typeof req.body?.clientNodeId === "string" ? req.body.clientNodeId : null;
@@ -161,10 +162,14 @@ export function registerGenerateRoutes(app: Express, ctxRaw: RouteRuntimeContext
                 signal: cancelController.signal,
               },
             );
+            if (r.apiRequest) apiRequestSnapshot = r.apiRequest;
             throwIfJobCanceled(requestId);
             if (r.b64) return r;
             lastErr = new Error("Empty response (safety refusal)");
           } catch (e) {
+            if (e && typeof e === "object" && "apiRequest" in e) {
+              apiRequestSnapshot = (e as { apiRequest?: unknown }).apiRequest || null;
+            }
             lastErr = e;
             if (isNonRetryableGenerationError(e as UpstreamErr | null | undefined)) break;
           }
@@ -275,12 +280,13 @@ export function registerGenerateRoutes(app: Express, ctxRaw: RouteRuntimeContext
             referencesDroppedOnRetry: firstErr.referencesDroppedOnRetry ?? null,
             errorEventCount: firstErr.eventCount ?? null,
             requestId,
+            apiRequest: firstErr.apiRequest || apiRequestSnapshot,
           });
         }
         finishStatus = "error";
         finishHttpStatus = 500;
         finishErrorCode = "GENERATE_ALL_FAILED";
-        return res.status(500).json({ error: "All generation attempts failed" });
+        return res.status(500).json({ error: "All generation attempts failed", requestId, apiRequest: apiRequestSnapshot });
       }
 
       const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
@@ -297,6 +303,7 @@ export function registerGenerateRoutes(app: Express, ctxRaw: RouteRuntimeContext
         revisedPrompt: firstRevised,
         promptMode: normalizedPromptMode,
         webSearchEnabled,
+        apiRequest: apiRequestSnapshot,
       };
 
       if (count === 1) {
@@ -349,6 +356,7 @@ export function registerGenerateRoutes(app: Express, ctxRaw: RouteRuntimeContext
         referencesDroppedOnRetry: ext.referencesDroppedOnRetry ?? null,
         errorEventCount: ext.eventCount ?? null,
         requestId,
+        apiRequest: ext.apiRequest || apiRequestSnapshot,
       });
     } finally {
       finishJob(requestId, {

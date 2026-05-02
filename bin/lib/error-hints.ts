@@ -2,8 +2,9 @@ const HINTS: Record<string, string> = {
   SERVER_UNREACHABLE: "Start `ima2 serve`, or pass `--server <url>`.",
   APIKEY_DISABLED: "API-key generation is supported in current builds; switch providers or update the configured API key.",
   IMAGE_MODEL_UNSUPPORTED:
-    "This model is visible but cannot generate images here. Use gpt-5.4 or gpt-5.4-mini.",
-  INVALID_IMAGE_MODEL: "Use one of: gpt-5.5, gpt-5.4, gpt-5.4-mini.",
+    "This model is visible but cannot generate images here. Use gpt-5.4, gpt-5.4-mini, or gpt-5.3-codex.",
+  INVALID_IMAGE_MODEL:
+    "Use one of: gpt-5.5, gpt-5.4, gpt-5.4-mini, gpt-5.3-codex, gpt-5.2, codex-auto-review.",
   OAUTH_UNAVAILABLE: "OAuth proxy is unavailable. Check `ima2 doctor` and restart `ima2 serve`.",
   NETWORK_FAILED: "Network/proxy failed. This is not a moderation refusal.",
   SAFETY_REFUSAL: "The image backend refused this generation.",

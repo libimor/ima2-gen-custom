@@ -93,6 +93,7 @@ export function registerEditRoutes(app: Express, ctxRaw: RouteRuntimeContext) {
     let finishMeta = {};
     let finishCanceled = false;
     const cancelController = new AbortController();
+    let apiRequestSnapshot = null;
     try {
       const {
         prompt,
@@ -181,7 +182,7 @@ export function registerEditRoutes(app: Express, ctxRaw: RouteRuntimeContext) {
         maskBytes: maskCheck.maskBytes ?? 0,
       });
       const startTime = Date.now();
-      const { b64: resultB64, usage, revisedPrompt, webSearchCalls = 0 } = await editViaResponses(
+      const { b64: resultB64, usage, revisedPrompt, webSearchCalls = 0, apiRequest } = await editViaResponses(
         activeProvider,
         prompt,
         imageB64,
@@ -201,6 +202,7 @@ export function registerEditRoutes(app: Express, ctxRaw: RouteRuntimeContext) {
       );
       throwIfJobCanceled(requestId);
 
+      apiRequestSnapshot = apiRequest || null;
       const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
       await mkdir(ctx.config.storage.generatedDir, { recursive: true });
       throwIfJobCanceled(requestId);
@@ -248,9 +250,11 @@ export function registerEditRoutes(app: Express, ctxRaw: RouteRuntimeContext) {
         promptMode: normalizedPromptMode,
         webSearchCalls,
         webSearchEnabled,
+        apiRequest: apiRequestSnapshot,
       });
     } catch (e) {
       const err = errInfo(e);
+      const ext = (err.raw && typeof err.raw === "object" ? err.raw as Record<string, unknown> : {});
       const fallbackCode = err.code || classifyUpstreamError(err.message);
       if (isGenerationCanceledError(err.raw) || isJobCanceled(requestId)) {
         const canceled = makeGenerationCanceledError();
@@ -267,7 +271,7 @@ export function registerEditRoutes(app: Express, ctxRaw: RouteRuntimeContext) {
       finishHttpStatus = err.status || 500;
       finishErrorCode = fallbackCode || "EDIT_FAILED";
       logError("edit", "error", err.raw, { requestId, code: finishErrorCode });
-      res.status(err.status || 500).json({ error: err.message, code: fallbackCode });
+      res.status(err.status || 500).json({ error: err.message, code: fallbackCode, requestId, apiRequest: ext.apiRequest || apiRequestSnapshot });
     } finally {
       finishJob(requestId, {
         canceled: finishCanceled,
