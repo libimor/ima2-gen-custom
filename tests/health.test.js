@@ -104,7 +104,7 @@ describe("Server: /api/health + advertisement", () => {
     const body = await r.json();
     assert.strictEqual(body.ok, true);
     assert.ok(typeof body.version === "string");
-    assert.strictEqual(body.provider, "oauth");
+    assert.strictEqual(body.provider, "api");
     assert.ok(Number.isFinite(body.uptimeSec));
     assert.ok(Number.isFinite(body.activeJobs));
     assert.ok(Number.isFinite(body.pid));
@@ -178,6 +178,7 @@ describe("Server: /api/health + advertisement", () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         prompt: "test moderation forwarding",
+        provider: "oauth",
         quality: "medium",
         size: "1024x1024",
         moderation: "auto",
@@ -202,6 +203,7 @@ describe("Server: /api/health + advertisement", () => {
       body: JSON.stringify({
         requestId,
         prompt: "terminal inflight check",
+        provider: "oauth",
         quality: "medium",
         size: "1024x1024",
         moderation: "low",

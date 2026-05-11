@@ -83,7 +83,7 @@ describe("ima2 CLI commands (live server)", () => {
     assert.strictEqual(code, 0);
     const obj = JSON.parse(stdout.trim());
     assert.strictEqual(obj.ok, true);
-    assert.strictEqual(obj.provider, "oauth");
+    assert.strictEqual(obj.provider, "api");
     assert.ok(Number.isFinite(obj.activeJobs));
   });
 

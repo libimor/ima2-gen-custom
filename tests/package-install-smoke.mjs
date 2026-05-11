@@ -140,7 +140,7 @@ test("packaged tarball installs, serves core status routes, and keeps Card News 
 
     const health = await waitForJson(`http://127.0.0.1:${port}/api/health`, child, logs);
     assert.equal(health.ok, true);
-    assert.equal(health.provider, "oauth");
+    assert.equal(health.provider, "api");
 
     const storage = await waitForJson(
       `http://127.0.0.1:${port}/api/storage/status`,

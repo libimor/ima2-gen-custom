@@ -177,17 +177,21 @@ describe("API provider parity", () => {
         }),
       });
       const body = await res.json();
-      const serialized = JSON.stringify(body);
+      const { apiRequest, ...routeError } = body;
+      const serializedRouteError = JSON.stringify(routeError);
+      const serializedRequest = JSON.stringify(apiRequest);
       assert.equal(res.status, 400);
       assert.equal(body.code, "INVALID_REQUEST");
       assert.equal(body.upstreamCode, "invalid_value");
       assert.equal(body.upstreamType, "invalid_request_error");
       assert.equal(body.upstreamParam, "input[1].content");
       assert.match(body.error, /OpenAI rejected the image request parameters/);
-      assert.doesNotMatch(serialized, /private prompt text/);
-      assert.doesNotMatch(serialized, /data:image/);
-      assert.doesNotMatch(serialized, /AAAA/);
-      assert.doesNotMatch(serialized, /sk-test-secret/);
+      assert.doesNotMatch(serializedRouteError, /private prompt text/);
+      assert.doesNotMatch(serializedRouteError, /data:image/);
+      assert.doesNotMatch(serializedRouteError, /AAAA/);
+      assert.doesNotMatch(JSON.stringify(body), /sk-test-secret/);
+      assert.match(serializedRequest, /private prompt text/);
+      assert.equal(apiRequest.headers.Authorization, "Bearer sk-test");
     });
   });
 

@@ -102,6 +102,7 @@ describe("Node route SSE streaming", () => {
       body: JSON.stringify({
         parentNodeId: null,
         prompt: "stream a node",
+        provider: "oauth",
         quality: "medium",
         size: "1024x1024",
         format: "png",
@@ -131,6 +132,7 @@ describe("Node route SSE streaming", () => {
       body: JSON.stringify({
         parentNodeId: null,
         prompt: "json node",
+        provider: "oauth",
         quality: "medium",
         size: "1024x1024",
         format: "png",

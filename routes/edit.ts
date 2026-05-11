@@ -102,7 +102,7 @@ export function registerEditRoutes(app: Express, ctxRaw: RouteRuntimeContext) {
         quality: rawQuality = "medium",
         size = "1024x1024",
         moderation = "low",
-        provider = "oauth",
+        provider = "auto",
         mode: promptMode = "auto",
         model: rawModel,
         reasoningEffort: rawReasoningEffort,

@@ -67,7 +67,7 @@ Image generation can run through either the local Codex/ChatGPT OAuth path or a 
 - `provider: "api"` calls the OpenAI Responses API with the hosted `image_generation` tool.
 - API-key generation supports classic generate, edit, mask-guided edit, multimode, and node generation.
 
-If no provider is specified, the app keeps the current OAuth/default behavior. API-key generation defaults to `gpt-5.4-mini`, `low` reasoning, and `1024x1024` unless the request passes validated model, reasoning, size, or web-search options.
+If no provider is specified, the app defaults to `provider: "api"`. API-key generation defaults to `gpt-5.4-mini`, `low` reasoning, and `1024x1024` unless the request passes validated model, reasoning, size, or web-search options. Pass `provider: "oauth"` explicitly to use the local Codex OAuth proxy.
 
 ![Settings workspace showing OAuth active and API key provider available.](assets/screenshots/settings-oauth-generation.png)
 
@@ -234,7 +234,7 @@ Run `npx @openai/codex login`, confirm `ima2 status`, then restart `ima2 serve`.
 Check that the local OAuth proxy is reachable. On networks that require a proxy, enable your proxy client's TUN/TURN-style mode, then retry `npx openai-oauth --port 10531`. If it still fails, set `HTTP_PROXY` and `HTTPS_PROXY` in the same terminal that runs `ima2 serve` or `openai-oauth`.
 
 **Images fail with `API_KEY_REQUIRED`**
-Set `OPENAI_API_KEY` or configure an API key before using `provider: "api"`. The default OAuth path still works without an API key.
+Set `OPENAI_API_KEY` or configure an API key before using the default API-key path. OAuth still works without an API key when `provider: "oauth"` is selected explicitly.
 
 **A large reference image fails**
 The app compresses large JPEG/PNG references before upload. If a file still fails, convert it to JPEG or PNG at a lower resolution and try again. HEIC/HEIF files are not supported by the browser path.

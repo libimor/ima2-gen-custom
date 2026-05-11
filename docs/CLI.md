@@ -41,7 +41,7 @@ Provider override semantics:
 
 - `api` forces the API-key Responses path and requires a configured API key.
 - `oauth` forces the local OAuth proxy path.
-- `auto` preserves route default behavior and currently resolves to OAuth unless server routing changes.
+- `auto` preserves route default behavior and currently resolves to API-key provider. Use `--provider oauth` to force the local Codex OAuth proxy.
 
 ```bash
 ima2 gen "a poster of a samurai cat" --model gpt-5.4 --provider api --reasoning-effort high

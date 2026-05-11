@@ -141,7 +141,7 @@ export function registerNodeRoutes(app: Express, ctxRaw: RouteRuntimeContext) {
         model: rawModel,
         reasoningEffort: rawReasoningEffort,
       } = body;
-      const { provider = "oauth" } = body;
+      const { provider = "auto" } = body;
       const { quality, warnings: qualityWarnings } = normalizeOAuthParams({ provider, quality: rawQuality });
       const normalizedPromptMode = promptMode === "direct" ? "direct" : "auto";
       const contextMode = ["parent-plus-refs", "parent-only", "ancestry"].includes(rawContextMode)

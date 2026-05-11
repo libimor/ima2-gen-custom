@@ -1086,6 +1086,7 @@ function isInsertedPromptArray(value: unknown): value is InsertedPrompt[] {
 
 type GenerationDefaults = Partial<{
   provider: Provider;
+  providerDefaultMigration: string;
   quality: Quality;
   sizePreset: SizePreset;
   customW: number;
@@ -1100,6 +1101,8 @@ type GenerationDefaults = Partial<{
   insertedPrompts: InsertedPrompt[];
 }>;
 
+const API_PROVIDER_DEFAULT_MIGRATION = "api-provider-default-2026-05-12";
+
 function loadGenerationDefaults(): GenerationDefaults {
   try {
     const raw = localStorage.getItem(GENERATION_DEFAULTS_STORAGE_KEY);
@@ -1107,6 +1110,9 @@ function loadGenerationDefaults(): GenerationDefaults {
     const parsed = JSON.parse(raw) as Record<string, unknown>;
     const out: GenerationDefaults = {};
     if (isProvider(parsed.provider)) out.provider = parsed.provider;
+    if (typeof parsed.providerDefaultMigration === "string") {
+      out.providerDefaultMigration = parsed.providerDefaultMigration;
+    }
     if (isQuality(parsed.quality)) out.quality = parsed.quality;
     if (isSizePreset(parsed.sizePreset)) out.sizePreset = parsed.sizePreset;
     if (typeof parsed.customW === "number" && Number.isFinite(parsed.customW)) {
@@ -1126,6 +1132,18 @@ function loadGenerationDefaults(): GenerationDefaults {
     if (typeof parsed.prompt === "string") out.prompt = parsed.prompt;
     if (isInsertedPromptArray(parsed.insertedPrompts)) {
       out.insertedPrompts = parsed.insertedPrompts;
+    }
+    if (out.provider === "oauth" && out.providerDefaultMigration !== API_PROVIDER_DEFAULT_MIGRATION) {
+      out.provider = "api";
+      out.providerDefaultMigration = API_PROVIDER_DEFAULT_MIGRATION;
+      localStorage.setItem(
+        GENERATION_DEFAULTS_STORAGE_KEY,
+        JSON.stringify({
+          ...parsed,
+          provider: out.provider,
+          providerDefaultMigration: out.providerDefaultMigration,
+        }),
+      );
     }
     return out;
   } catch {
@@ -1193,7 +1211,7 @@ function getCustomSizeConfirmation(
 const storedGenerationDefaults = loadGenerationDefaults();
 
 export const useAppStore = create<AppState>((set, get) => ({
-  provider: storedGenerationDefaults.provider ?? "oauth",
+  provider: storedGenerationDefaults.provider ?? "api",
   quality: storedGenerationDefaults.quality ?? "medium",
   sizePreset: storedGenerationDefaults.sizePreset ?? "1024x1024",
   customW: storedGenerationDefaults.customW ?? 1920,

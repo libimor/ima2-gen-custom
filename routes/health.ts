@@ -36,7 +36,7 @@ export function registerHealthRoutes(app: Express, ctxRaw: RouteRuntimeContext) 
     res.json({
       ok: true,
       version: ctx.packageVersion,
-      provider: "oauth",
+      provider: "api",
       uptimeSec: Math.round(process.uptime()),
       activeJobs: listJobs().length,
       pid: process.pid,
